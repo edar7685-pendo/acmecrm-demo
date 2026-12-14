@@ -1,0 +1,371 @@
+<title>acmeCRM</title>
+<meta name="claude:search" content="A sales CRM demo app called acmeCRM with a dashboard (forecast area chart, quota attainment bars, pipeline doughnut, open opportunities table) plus searchable, paginated Accounts, Contacts and Opportunities lists, record detail pages with an activity tracker and timeline, and an Add New dialog. Blue gradient header, white cards, green action button. Similar to a Salesforce-style sales tool.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* Layout: gradient top band with wave edge, nav + search + action row, then a pale panel holding white cards. */
+:root{
+  --bg:#e9ecf1; --panel:#f4f6f9; --surface:#ffffff; --surface2:#f6f8fb; --fg:#1b2333; --muted:#5b6578; --line:#e4e8ef;
+  --link:#1b82da; --hdr-a:#1741c4; --hdr-b:#2d7bf0; --nav-on:rgba(8,20,70,.35); --go:#1f9d57; --go-fg:#fff;
+  --shadow:0 1px 2px rgba(20,30,60,.08),0 2px 8px rgba(20,30,60,.06);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e131c; --panel:#121926; --surface:#182131; --surface2:#1d2738; --fg:#e8ecf4; --muted:#97a2b6; --line:#2a3447;
+  --link:#62b3f6; --hdr-a:#0f2a73; --hdr-b:#1a58c0; --nav-on:rgba(0,0,0,.35); --go:#27ad66; --shadow:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e131c; --panel:#121926; --surface:#182131; --surface2:#1d2738; --fg:#e8ecf4; --muted:#97a2b6; --line:#2a3447;
+  --link:#62b3f6; --hdr-a:#0f2a73; --hdr-b:#1a58c0; --nav-on:rgba(0,0,0,.35); --go:#27ad66; --shadow:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--link);text-decoration:none} a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:4px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1500px;margin:0 auto}
+.top{margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:linear-gradient(180deg,var(--hdr-a),var(--hdr-b));position:relative;padding-bottom:84px;color:#fff}
+.top .wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:56px;color:var(--bg);display:block}
+.bar{display:flex;align-items:center;gap:8px;padding-top:12px;flex-wrap:wrap;position:relative;z-index:1}
+.brand{font-size:19px;letter-spacing:-.2px;margin-right:10px;color:#fff;font-weight:400}.brand b{font-weight:700}
+.nav{display:flex;gap:4px;align-items:center;overflow-x:auto;min-width:0;flex:1 1 auto;scrollbar-width:none}
+.nav a,.nav button{color:#fff;padding:7px 14px;border-radius:6px;white-space:nowrap;border:0;background:none;cursor:pointer;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.12);text-decoration:none}
+.nav a[aria-current="page"]{background:var(--nav-on)}
+.nav .gs{background:#fff;color:#1741c4;font-weight:600;margin-left:6px;padding:5px 12px}
+.right{display:flex;gap:10px;align-items:center;margin-left:auto}
+.pill{background:#fff;color:#1741c4;border:0;border-radius:4px;padding:6px 12px;font-weight:600;font-size:12px;cursor:pointer}
+.ico{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.9);color:#5a6479;display:grid;place-items:center;border:0;cursor:pointer}
+.row2{display:flex;align-items:center;gap:16px;margin-top:14px;position:relative;z-index:5;flex-wrap:wrap}
+.search{position:relative;flex:1 1 320px;max-width:700px}
+.search input{width:100%;height:40px;border-radius:6px;border:0;padding:0 40px 0 14px;background:rgba(255,255,255,.22);color:#fff}
+.search input::placeholder{color:rgba(255,255,255,.75)}
+.search svg{position:absolute;right:12px;top:11px;opacity:.85}
+.add{margin-left:auto;display:flex;align-items:center;gap:8px;position:relative}
+.add small{font-size:9px;color:#fff;opacity:.9}
+.go{background:var(--go);color:var(--go-fg);border:0;border-radius:4px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;padding:0 26px;height:36px;cursor:pointer;box-shadow:var(--shadow)}
+.go:hover{filter:brightness(1.08)}
+.menu{position:absolute;right:0;top:44px;background:var(--surface);color:var(--fg);border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.25);min-width:180px;padding:6px;z-index:20}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:6px;cursor:pointer}
+.menu button:hover{background:var(--surface2)}
+main{margin-top:-44px;position:relative;z-index:2}
+.panel{background:var(--panel);border-radius:8px;padding:clamp(12px,3vw,40px);box-shadow:var(--shadow)}
+.grid{display:grid;gap:16px}
+.dash{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-areas:"f o" "q o"}
+.dash .f{grid-area:f}.dash .o{grid-area:o}.dash .q{grid-area:q;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card{background:var(--surface);border-radius:6px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column}
+.card>h2{margin:0;font-size:15px;font-weight:600;padding:16px 14px 14px;border-bottom:1px solid var(--line)}
+.card .body{padding:14px;min-width:0}
+.chart{position:relative;height:230px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th{text-align:left;font-weight:600;padding:14px 12px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+td{padding:14px 12px;border-bottom:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.pg{display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:10px 14px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.pg button{background:none;border:0;cursor:pointer;width:30px;height:30px;border-radius:50%;font-size:16px}
+.pg button:hover:not(:disabled){background:var(--surface2)} .pg button:disabled{opacity:.35;cursor:default}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.list-card{max-width:1400px;margin:0 auto}
+.detail{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:16px}
+.logo{display:block;margin:6px auto 14px;width:116px;height:116px;border-radius:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
+.kv dt{font-weight:600}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;cursor:pointer;font-size:12px;font-weight:500;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--link);border-bottom-color:var(--link)}
+textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--surface2);margin-top:14px}
+.tip{background:var(--surface);border-radius:6px;box-shadow:var(--shadow);padding:16px;text-align:center;font-size:13px}
+.survey{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:16px}
+.survey .sb{display:flex;gap:12px;background:var(--surface2);padding:14px;border-radius:4px;flex-wrap:wrap;justify-content:center;width:100%}
+.survey .go{height:34px;font-size:11px;padding:0 16px}
+.tl{list-style:none;margin:0;padding:14px}
+.tl li{display:flex;gap:12px;align-items:center;padding:8px 0}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--muted);display:grid;place-items:center;flex:none}
+.foot{text-align:center;color:var(--muted);font-size:11px;padding:20px 0 28px}
+.modal{position:fixed;inset:0;background:rgba(5,10,25,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg{background:var(--surface);border-radius:10px;padding:22px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:90vh;overflow:auto}
+.dlg h3{margin:0 0 14px;font-size:17px}
+.dlg label{display:block;font-size:12px;font-weight:600;margin:12px 0 4px}
+.dlg input,.dlg select{width:100%;height:38px;border:1px solid var(--line);border-radius:4px;padding:0 10px;background:var(--surface2)}
+.dlg .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.ghost{background:none;border:1px solid var(--line);border-radius:4px;padding:0 16px;height:36px;cursor:pointer}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:6px}
+.steps input{width:auto;height:auto}
+.help{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;background:#4e6fd8;color:#fff;border:0;border-radius:999px;height:38px;padding:0 16px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+.helpbox{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:30;width:min(300px,calc(100vw - 32px));background:var(--surface);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:16px;font-size:13px}
+.helpbox h4{margin:0 0 8px;font-size:14px}.helpbox p{margin:0 0 8px;color:var(--muted)}
+.phone{width:min(300px,100%);margin:0 auto;border:10px solid #111722;border-radius:38px;background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.phone .ph{background:linear-gradient(180deg,var(--hdr-a),var(--hdr-b));color:#fff;padding:34px 16px 14px;font-weight:600}
+.phone ul{list-style:none;margin:0;padding:6px 0}
+.phone li{padding:12px 16px;border-bottom:1px solid var(--line)}
+.phone li b{display:block;font-size:13px}.phone li span{font-size:12px;color:var(--muted)}
+.mob{display:grid;gap:12px;justify-items:center;text-align:center;padding:10px 0 20px}
+.mob p{margin:0;color:var(--muted);max-width:46ch}
+@media (max-width:960px){
+  .dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"f" "q" "o"}
+  .detail{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){.dash .q{grid-template-columns:minmax(0,1fr)}.add small{display:none}.go{padding:0 16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="top">
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#dashboard" style="text-decoration:none"><b>acme</b>CRM</a>
+      <nav class="nav" id="nav" aria-label="Main"></nav>
+      <div class="right">
+        <button class="pill" id="fb" type="button">Submit Feedback</button>
+        <button class="ico" id="helpTop" type="button" aria-label="Help"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01"/></svg></button>
+        <button class="ico" type="button" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></button>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="search"><input id="q" type="search" placeholder="Search" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
+      <div class="add"><small>New</small><button class="go" id="addBtn" type="button" aria-haspopup="menu">Add new</button></div>
+    </div>
+  </div>
+  <svg class="wave" viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 30C180 8 330 8 520 28s350 24 520 4 270-22 400-6V56H0z"/></svg>
+</div>
+
+<main class="wrap"><div class="panel" id="view"></div></main>
+<div class="foot wrap">acmeCRM is a demo app with made-up data.</div>
+<button class="help" id="helpFab" type="button">? Help</button>
+<div id="layer"></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- seeded data ---------- */
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var R=rng(2026);
+function pick(a){return a[Math.floor(R()*a.length)]}
+var SUR=["Harvey","Leannon","Renner","Bednar","McCullough","Ryan","Longworth","Thompson","Bode","Sauer","Streich","Durgan","Rutherford","Bashirian","Kovacek","Lindgren","Wolff","Ziemann","Hettinger","Mraz","Kub","Okuneva","Padberg","Gleason","Keebler","Dibbert","Hackett","Stroman","Cormier","Bergnaum","Reichert","Gusikowski"];
+var SUF=["Ltd","LLC","Inc","Group","and Sons","PLC","Co"];
+var FN=["Jacinthe","Burley","Velva","Cale","Letha","Lorna","Isaac","Hank","Judd","Santino","Jonatan","Lisandro","Wendell","Sallie","Mara","Dev","Priya","Tomas","Ines","Noor","Elio","Greta","Ravi","Kenji"];
+var LN=["Hane","Lang","Flatley","Roob","Bergstrom","Rutherford","Herzog","Nolan","Walsh","Halvorson","Lind","Disbert","Dickens","Will","Okafor","Mehta","Novak","Reyes","Haddad","Brandt"];
+var REPS=["Derick Adams","Tyrell Sipes","Ericka Kerluke","Roslyn Buckridge","Callie Gottlieb","Josiah Bauch","Al Barrows","Enrique Sipas","Joannie Schultz","Lee Herzog","Elody Boyle","Jovani Jones","Kristopher Mohr","Carole Ernser"];
+var TERR=["Mali","Brazil","Italy","Wallis and Futuna","Japan","Suriname","Guadeloupe","Canada","Germany","Australia","India","Singapore","Kenya","Chile"];
+var IND=["Software","Retail","Logistics","Healthcare","Banking","Insurance","Telecom","Energy","Manufacturing","Education"];
+var STREET=["Virgie Center","Raynor View","Josie Lights","Macejkovic Corner","Furman Meadow","Makenna Isle","Gregory Stravenue","Lindsey Ridge","Hudson Pass"];
+var CITY=[["Glannview","AR","05690"],["Felicialand","MT","18457"],["Looramouth","MS","87107"],["Zettaborough","GA","77545"],["Conneltown","CT","68232"],["Bettyton","TN","86976"],["Dockton","NV","03605"],["Eastvale","OH","44120"]];
+function company(){return pick(SUR)+" "+pick(SUF)}
+function uniq(n,fn){var s={},o=[];while(o.length<n){var v=fn();if(!s[v]){s[v]=1;o.push(v)}}return o}
+
+var ACC=[];
+var accFixed=[["Harvey and Sons","Enrique Sipas","Mali","Software","84 Virgie Center, Glannview, AR 05690"],["Leannon Group","Joannie Schultz","Brazil","Retail","419 Raynor View, Felicialand, MT 18457"],["Renner Ltd","Lee Herzog","Italy","Logistics","08 Josie Lights, Looramouth, MS 87107"],["Bednar Inc","Elody Boyle","Wallis and Futuna","Healthcare","61 Macejkovic Corner, Zettaborough, GA 77545"],["McCullough LLC","Jovani Jones","Japan","Banking","2127 Furman Meadow, Conneltown, CT 68232"],["Ryan and Sons","Kristopher Mohr","Suriname","Insurance","23 Makenna Isle, Bettyton, TN 86976"],["Longworth and Sons","Carole Ernser","Guadeloupe","Telecom","746 Gregory Stravenue, Dockton, NV 03605"]];
+accFixed.forEach(function(a,i){ACC.push({id:i,name:a[0],rep:a[1],territory:a[2],industry:a[3],address:a[4]})});
+uniq(18,company).forEach(function(n){if(ACC.some(function(a){return a.name===n}))n=n+" II";var c=pick(CITY);ACC.push({id:ACC.length,name:n,rep:pick(REPS),territory:pick(TERR),industry:pick(IND),address:Math.floor(R()*900+10)+" "+pick(STREET)+", "+c[0]+", "+c[1]+" "+c[2]})});
+
+var CON=[];
+var conFixed=[["Hank Nolan","Thompson Inc","Wisozk_Wilhelm@mohr.biz","104-294-9215","Director of Product"],["Judd Walsh","Bode LLC","Hand_Mazie@yahoo.com","387-102-4116","VP Engineering"],["Santino Halvorson","Sauer PLC","Quitzon_Braeden@schuppe.com","208-907-6322","Head of Design"],["Jonatan Lind","Streich LLC","Lemke.Lucie@gmail.com","120-925-9977","Product Manager"],["Lisandro Disbert","Durgan Group","Jewel_Schiller@schmeler.com","508-480-6782","IT Manager"],["Wendell Dickens","Rutherford and Sons","Conner_Christiansen@gmail.com","300-470-6486","Change Lead"],["Sallie Will","Bashirian LLC","Eichmann.Ryleigh@mayer.net","339-412-4082","Learning Lead"]];
+var TITLES=["Director of Product","VP Engineering","Head of Design","Product Manager","IT Manager","Change Lead","Learning Lead","UX Researcher","CIO","Transformation Lead"];
+conFixed.forEach(function(c,i){CON.push({id:i,name:c[0],account:c[1],email:c[2],phone:c[3],title:c[4]})});
+for(var i=7;i<25;i++){var f=pick(FN),l=pick(LN);CON.push({id:i,name:f+" "+l,account:pick(ACC).name,email:(f+"."+l).toLowerCase()+"@"+pick(["gmail.com","outlook.com","example.org","mail.net"]),phone:Math.floor(R()*800+100)+"-"+Math.floor(R()*800+100)+"-"+Math.floor(R()*9000+1000),title:pick(TITLES)})}
+
+var OPP=[];
+var oppFixed=[["Schowalter Ltd","Rippin and Sons","Jacinthe Hane","Derick Adams",4577458],["Champlin LLC","Beatty LLC","Burley Lang","Tyrell Sipes",2235270],["Schmitt Group","Nikolaus Inc","Velva Flatley","Ericka Kerluke",4749836],["McDermott Inc","Treutel and Sons","Cale Roob","Roslyn Buckridge",1816257],["Christiansen and Sons","Hansen Ltd","Letha Bergstrom","Callie Gottlieb",4765918],["Turcotte LLC","Kuphal Inc","Lorna Rutherford","Josiah Bauch",4984383],["Jacobs Group","Williamson Inc","Isaac Herzog","Al Barrows",4790137]];
+oppFixed.forEach(function(o,i){OPP.push({id:i,name:o[0],account:o[1],contact:o[2],rep:o[3],arr:o[4]})});
+var usedO={};OPP.forEach(function(o){usedO[o.name]=1});
+while(OPP.length<100){var n=company();if(usedO[n])continue;usedO[n]=1;OPP.push({id:OPP.length,name:n,account:company(),contact:pick(FN)+" "+pick(LN),rep:pick(REPS),arr:Math.floor(R()*4400000+400000)})}
+var nextId=1000;
+
+var TL=[
+ ["check","Waiting on approval from Jane (CEO) on SaaS approved vendor agreement, aiming for December 31 close date."],
+ ["mail","Sent follow up email to re-engage."],
+ ["call","Had a phone conversation discussing next steps."],
+ ["wrench","Had a troubleshooting conversation with David, Sales Engineer. Resolved."],
+ ["check","Demo complete."],
+ ["cal","Demo scheduled for November 15."]
+];
+var timelines={}; /* id -> array */
+function tlFor(id){if(!timelines[id])timelines[id]=TL.map(function(t){return{k:t[0],t:t[1]}});return timelines[id]}
+
+/* ---------- helpers ---------- */
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function money(n){return "$"+Number(n).toLocaleString("en-US")}
+function $(s){return document.querySelector(s)}
+var PER=7,page={},q="",charts=[];
+var ICON={
+ check:'<polyline points="5 12 10 17 19 7"/>',
+ mail:'<rect x="4" y="6" width="16" height="12" rx="2"/><polyline points="4 8 12 14 20 8"/>',
+ call:'<path d="M6 4h3l2 5-2 1.5a10 10 0 0 0 4.5 4.5L15 13l5 2v3a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z"/>',
+ wrench:'<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>',
+ cal:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 11h16M9 4v4M15 4v4"/>',
+ note:'<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/>'
+};
+function ico(k){return '<span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+(ICON[k]||ICON.note)+'</svg></span>'}
+function logo(seed){
+  var h=0;for(var i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))%360;
+  return '<svg class="logo" viewBox="0 0 116 116" role="img" aria-label="Account logo"><rect width="116" height="116" rx="6" fill="hsl('+h+',18%,90%)"/><polygon points="58,22 88,40 88,76 58,94 28,76 28,40" fill="hsl('+h+',60%,46%)"/><polygon points="58,22 88,40 58,58 28,40" fill="hsl('+((h+40)%360)+',70%,62%)"/><polygon points="58,58 88,40 88,76 58,94" fill="hsl('+((h+300)%360)+',60%,38%)"/><ellipse cx="58" cy="104" rx="22" ry="4" fill="rgba(0,0,0,.12)"/></svg>';
+}
+function lc(s){return String(s).toLowerCase()}
+function filt(rows,keys){if(!q)return rows;var t=lc(q);return rows.filter(function(r){return keys.some(function(k){return lc(r[k]).indexOf(t)>-1})})}
+
+/* ---------- table ---------- */
+function table(key,title,cols,rows,wrapInCard){
+  var p=page[key]||0,max=Math.max(0,Math.ceil(rows.length/PER)-1);if(p>max)p=max;page[key]=p;
+  var slice=rows.slice(p*PER,p*PER+PER);
+  var h='<div class="tw"><table><thead><tr>'+cols.map(function(c){return'<th>'+c.h+'</th>'}).join("")+'</tr></thead><tbody>';
+  if(!slice.length)h+='<tr><td colspan="'+cols.length+'" class="empty">No matches for "'+esc(q)+'".</td></tr>';
+  slice.forEach(function(r){h+='<tr>'+cols.map(function(c){var v=c.f?c.f(r):esc(r[c.k]);return'<td>'+(c.link?'<a href="'+c.link(r)+'">'+v+'</a>':v)+'</td>'}).join("")+'</tr>'});
+  h+='</tbody></table></div>';
+  var from=rows.length?p*PER+1:0,to=Math.min(rows.length,p*PER+PER);
+  h+='<div class="pg"><span>'+from+'–'+to+' of '+rows.length+'</span><button data-pg="'+key+'" data-d="-1" aria-label="Previous page"'+(p<=0?' disabled':'')+'>‹</button><button data-pg="'+key+'" data-d="1" aria-label="Next page"'+(p>=max?' disabled':'')+'>›</button></div>';
+  return '<section class="card"><h2>'+title+'</h2><div class="body">'+h+'</div></section>';
+}
+var C={
+ acc:[{h:"Name",k:"name",link:function(r){return"#account-"+r.id}},{h:"Rep",k:"rep"},{h:"Territory",k:"territory"},{h:"Industry",k:"industry"},{h:"Address",k:"address"}],
+ con:[{h:"Name",k:"name",link:function(r){return"#contact-"+r.id}},{h:"Account",k:"account"},{h:"Email",k:"email"},{h:"Phone",k:"phone"},{h:"Title",k:"title"}],
+ opp:[{h:"Name",k:"name",link:function(r){return"#opportunity-"+r.id}},{h:"Account",k:"account"},{h:"Contact",k:"contact"},{h:"Rep",k:"rep"},{h:"ARR",f:function(r){return money(r.arr)}}],
+ open:[{h:"Name",k:"name",link:function(r){return"#opportunity-"+r.id}},{h:"Account",k:"account"}]
+};
+
+/* ---------- charts ---------- */
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function killCharts(){charts.forEach(function(c){c.destroy()});charts=[]}
+function drawCharts(){
+  if(!window.Chart||!$("#cF"))return;
+  var tx=css("--muted"),gl=css("--line"),fg=css("--fg");
+  Chart.defaults.font.family="Inter,system-ui,sans-serif";Chart.defaults.color=tx;
+  var wk=[];for(var i=1;i<=12;i++)wk.push("Week "+i);
+  var fc=[0.04,0.09,0.14,0.27,0.47,0.49,0.6,1.03,1.15,1.23,1.64,2.45];
+  charts.push(new Chart($("#cF"),{type:"line",data:{labels:wk,datasets:[{data:fc,borderColor:"#2a86e2",backgroundColor:"rgba(66,150,238,.8)",fill:true,tension:0,pointRadius:3,pointBackgroundColor:"#2a86e2",borderWidth:2}]},
+   options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return"$"+c.parsed.y+"m forecast"}}}},scales:{x:{grid:{color:gl},ticks:{color:tx,maxRotation:0,autoSkip:true}},y:{min:0,max:2.5,grid:{color:gl},ticks:{color:tx,stepSize:.5,callback:function(v){return"$"+(v===0?"0":v)+"m"}}}}}}));
+  var reps=["Mona","Felix","Jess","Ravi","Kam","Walter"],got=[30,135,47,25,56,55],tot=[50,150,80,65,100,120];
+  charts.push(new Chart($("#cQ"),{type:"bar",data:{labels:reps,datasets:[{label:"Attained",data:got,backgroundColor:"#5fbb80"},{label:"Remaining",data:tot.map(function(t,i){return t-got[i]}),backgroundColor:"#fdd665"}]},
+   options:{maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{boxWidth:36,boxHeight:10,color:tx}},tooltip:{callbacks:{label:function(c){return c.dataset.label+": $"+c.parsed.y+"k"}}}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:tx}},y:{stacked:true,max:160,grid:{color:gl},ticks:{color:tx,stepSize:20,callback:function(v){return"$"+v+"k"}}}}}}));
+  charts.push(new Chart($("#cP"),{type:"doughnut",data:{labels:["Qual","Sol Pres.","Sol Acc.","Proposal","Pending"],datasets:[{data:[28,22,20,16,14],backgroundColor:["#f77f98","#a56bf0","#5ba8f0","#5fbb80","#fdd665"],borderColor:css("--surface"),borderWidth:1}]},
+   options:{maintainAspectRatio:false,cutout:"42%",plugins:{legend:{position:"top",labels:{boxWidth:36,boxHeight:10,color:tx}},tooltip:{callbacks:{label:function(c){return c.label+": "+c.parsed+" deals"}}}}}}));
+}
+
+/* ---------- views ---------- */
+function dashboard(){
+  var rows=filt(OPP,["name","account"]);
+  return '<div class="grid dash"><section class="card f"><h2>Forecast</h2><div class="body"><div class="chart" style="height:250px"><canvas id="cF" role="img" aria-label="Weekly forecast rising from $0.04m in week 1 to $2.45m in week 12"></canvas></div></div></section>'
+  +'<div class="q"><section class="card"><h2>Quota Attainment</h2><div class="body"><div class="chart"><canvas id="cQ" role="img" aria-label="Quota attained versus remaining for six reps"></canvas></div></div></section>'
+  +'<section class="card"><h2>Pipeline</h2><div class="body"><div class="chart"><canvas id="cP" role="img" aria-label="Pipeline split by stage"></canvas></div></div></section></div>'
+  +'<div class="o">'+table("open","Open Opportunities",C.open,rows)+'</div></div>';
+}
+function listView(key,title,cols,data,keys){return '<div class="list-card">'+table(key,title,cols,filt(data,keys))+'</div>'}
+function byId(a,id){for(var i=0;i<a.length;i++)if(String(a[i].id)===String(id))return a[i]}
+function oppDetail(o){
+  var tl=tlFor(o.id);
+  return '<div class="grid detail"><div class="grid" style="align-content:start"><section class="card"><h2>Quick Information</h2><div class="body">'+logo(o.name)
+   +'<dl class="kv"><dt>Name:</dt><dd>'+esc(o.name)+'</dd><dt>Account:</dt><dd><a href="#account-'+(ACC.filter(function(a){return a.name===o.account})[0]||{id:0}).id+'">'+esc(o.account)+'</a></dd><dt>Contact:</dt><dd>'+esc(o.contact)+'</dd><dt>Rep:</dt><dd>'+esc(o.rep)+'</dd><dt>ARR:</dt><dd>'+money(o.arr)+'</dd></dl></div></section>'
+   +'<div class="tip">Remember to define the primary contact!<br><a href="#contacts"><b>Click here for Contact Best Practices</b></a></div></div>'
+   +'<div class="grid" style="align-content:start"><section class="card"><h2>Activity Tracker</h2><div class="body">'
+   +'<div class="tabs" role="tablist" id="tabs">'+["New Note","Email","Call","Log Activity","Create Task","Schedule"].map(function(t,i){return'<button role="tab" aria-selected="'+(i===0)+'" data-tab="'+t+'">'+t+'</button>'}).join("")+'</div>'
+   +'<textarea id="note" placeholder="Enter information" aria-label="Activity details"></textarea><div style="text-align:right;margin-top:12px"><button class="go" id="submitNote" data-opp="'+o.id+'" style="height:34px;font-size:12px">Submit</button></div></div></section>'
+   +'<section class="card survey" id="survey"><div>Is forecast accuracy a top priority for your team right now?</div><div class="sb"><button class="go" data-vote="yes">Yes, actively looking for solutions!</button><button class="go" data-vote="no">No, not a priority right now</button></div></section></div></div>'
+   +'<section class="card" style="margin-top:16px"><h2>Timeline</h2><ul class="tl" id="tl">'+tl.map(function(t){return'<li>'+ico(t.k)+'<span>'+esc(t.t)+'</span></li>'}).join("")+'</ul></section>';
+}
+function accDetail(a){
+  var opps=OPP.filter(function(o){return o.account===a.name}),cons=CON.filter(function(c){return c.account===a.name});
+  return '<div class="grid detail"><section class="card" style="align-self:start"><h2>Account</h2><div class="body">'+logo(a.name)+'<dl class="kv"><dt>Name:</dt><dd>'+esc(a.name)+'</dd><dt>Rep:</dt><dd>'+esc(a.rep)+'</dd><dt>Territory:</dt><dd>'+esc(a.territory)+'</dd><dt>Industry:</dt><dd>'+esc(a.industry)+'</dd><dt>Address:</dt><dd>'+esc(a.address)+'</dd></dl></div></section>'
+   +'<div class="grid" style="align-content:start">'+relCard("Opportunities",opps,C.opp,"No open opportunities for this account yet.")+relCard("Contacts",cons,C.con,"No contacts for this account yet.")+'</div></div>';
+}
+function conDetail(c){
+  var opps=OPP.filter(function(o){return o.contact===c.name});
+  var a=ACC.filter(function(x){return x.name===c.account})[0];
+  return '<div class="grid detail"><section class="card" style="align-self:start"><h2>Contact</h2><div class="body"><dl class="kv"><dt>Name:</dt><dd>'+esc(c.name)+'</dd><dt>Title:</dt><dd>'+esc(c.title)+'</dd><dt>Account:</dt><dd>'+(a?'<a href="#account-'+a.id+'">'+esc(c.account)+'</a>':esc(c.account))+'</dd><dt>Email:</dt><dd>'+esc(c.email)+'</dd><dt>Phone:</dt><dd>'+esc(c.phone)+'</dd></dl></div></section>'+relCard("Opportunities",opps,C.opp,"This contact is not linked to an opportunity yet.")+'</div>';
+}
+function relCard(t,rows,cols,none){
+  if(!rows.length)return '<section class="card"><h2>'+t+'</h2><div class="empty">'+none+'</div></section>';
+  return '<section class="card"><h2>'+t+'</h2><div class="body"><div class="tw"><table><thead><tr>'+cols.map(function(c){return'<th>'+c.h+'</th>'}).join("")+'</tr></thead><tbody>'+rows.slice(0,6).map(function(r){return'<tr>'+cols.map(function(c){var v=c.f?c.f(r):esc(r[c.k]);return'<td>'+(c.link?'<a href="'+c.link(r)+'">'+v+'</a>':v)+'</td>'}).join("")+'</tr>'}).join("")+'</tbody></table></div></div></section>';
+}
+function mobile(){
+  return '<div class="mob"><h2 style="margin:0">acmeCRM Mobile</h2><p>The mobile app shows your open opportunities and lets you log notes on the go. This is a preview of its home screen.</p>'
+   +'<div class="phone"><div class="ph">Open opportunities</div><ul>'+OPP.slice(0,6).map(function(o){return'<li><b>'+esc(o.name)+'</b><span>'+esc(o.account)+' · '+money(o.arr)+'</span></li>'}).join("")+'</ul></div></div>';
+}
+
+/* ---------- router ---------- */
+var NAV=[["dashboard","Dashboard"],["accounts","Accounts"],["contacts","Contacts"],["opportunities","Opportunities"],["mobile","Mobile"]];
+function route(){
+  var h=(location.hash||"#dashboard").slice(1),m=h.match(/^(account|contact|opportunity)-(\d+)$/),sec=m?m[1]+"s":h;
+  var out="",rec;
+  killCharts();
+  if(m){
+    rec=byId(m[1]==="account"?ACC:m[1]==="contact"?CON:OPP,m[2]);
+    out=!rec?'<div class="empty">That record was not found. <a href="#'+sec+'">Back to the list</a>.</div>':m[1]==="opportunity"?oppDetail(rec):m[1]==="account"?accDetail(rec):conDetail(rec);
+  }else if(h==="accounts")out=listView("acc","Accounts",C.acc,ACC,["name","rep","territory","industry","address"]);
+  else if(h==="contacts")out=listView("con","Contacts",C.con,CON,["name","account","email","title","phone"]);
+  else if(h==="opportunities")out=listView("opp","Opportunities",C.opp,OPP,["name","account","contact","rep"]);
+  else if(h==="mobile")out=mobile();
+  else {out=dashboard();sec="dashboard"}
+  $("#view").innerHTML=out;
+  $("#nav").innerHTML=NAV.map(function(n){return'<a href="#'+n[0]+'"'+(n[0]===sec?' aria-current="page"':'')+'>'+n[1]+'</a>'}).join("")+'<button class="gs" id="gs" type="button">Get Started!</button>';
+  document.title="acmeCRM";
+  drawCharts();
+}
+window.addEventListener("hashchange",function(){q="";$("#q").value="";route();window.scrollTo(0,0)});
+
+/* ---------- interactions ---------- */
+var layer=$("#layer");
+function closeLayer(){layer.innerHTML=""}
+function modal(html){layer.innerHTML='<div class="modal" id="mod"><div class="dlg" role="dialog" aria-modal="true">'+html+'</div></div>'}
+function menuClose(){var m=$("#menu");if(m)m.remove()}
+document.addEventListener("click",function(e){
+  var t=e.target;
+  var pg=t.closest("[data-pg]");
+  if(pg){page[pg.dataset.pg]=(page[pg.dataset.pg]||0)+Number(pg.dataset.d);route();return}
+  if(t.closest("#addBtn")){if($("#menu")){menuClose();return}
+    var d=document.createElement("div");d.className="menu";d.id="menu";d.setAttribute("role","menu");
+    d.innerHTML=["Account","Contact","Opportunity"].map(function(k){return'<button role="menuitem" data-new="'+k+'">New '+k.toLowerCase()+'</button>'}).join("");
+    $(".add").appendChild(d);return}
+  if(!t.closest(".menu"))menuClose();
+  var nw=t.closest("[data-new]");
+  if(nw){newDialog(nw.dataset.new);return}
+  if(t.id==="mod"||t.closest("[data-close]")){closeLayer();return}
+  if(t.closest("#gs")){modal('<h3>Get started with acmeCRM</h3><ul class="steps"><li><input type="checkbox" id="s1"><label for="s1" style="margin:0;font-weight:500">Open an opportunity and read its timeline</label></li><li><input type="checkbox" id="s2"><label for="s2" style="margin:0;font-weight:500">Log a note in the Activity Tracker</label></li><li><input type="checkbox" id="s3"><label for="s3" style="margin:0;font-weight:500">Add a new contact</label></li></ul><div class="acts"><button class="go" data-close>Done</button></div>');return}
+  if(t.closest("#fb")){modal('<h3>Submit feedback</h3><label for="fbt">What would make acmeCRM better?</label><textarea id="fbt" placeholder="Tell us what you think"></textarea><div class="acts"><button class="ghost" data-close>Cancel</button><button class="go" id="fbsend">Send</button></div>');return}
+  if(t.closest("#fbsend")){modal('<h3>Thanks for the feedback</h3><p style="color:var(--muted)">This is a demo, so nothing was sent anywhere.</p><div class="acts"><button class="go" data-close>Close</button></div>');return}
+  if(t.closest("#helpFab")||t.closest("#helpTop")){var hb=$("#hb");if(hb){hb.remove();return}
+    var b=document.createElement("div");b.id="hb";b.className="helpbox";b.innerHTML='<h4>Need a hand?</h4><p>Use the tabs to move between Dashboard, Accounts, Contacts and Opportunities. Click any name to open its record.</p><p>Search filters the list you are on. Add new creates a record.</p>';document.body.appendChild(b);return}
+  var tab=t.closest("[data-tab]");
+  if(tab){document.querySelectorAll("#tabs button").forEach(function(b){b.setAttribute("aria-selected",String(b===tab))});var n=$("#note");n.placeholder=tab.dataset.tab==="Email"?"Write your email":tab.dataset.tab==="Call"?"Call summary":tab.dataset.tab==="Schedule"?"What are you scheduling?":"Enter information";n.dataset.kind=tab.dataset.tab;return}
+  if(t.closest("#submitNote")){var nt=$("#note"),v=nt.value.trim();if(!v){nt.focus();return}
+    var kind={Email:"mail",Call:"call",Schedule:"cal","Create Task":"check","Log Activity":"wrench"}[nt.dataset.kind||""]||"note";
+    tlFor(t.closest("#submitNote").dataset.opp).unshift({k:kind,t:v});nt.value="";
+    $("#tl").innerHTML=tlFor(t.closest("#submitNote").dataset.opp).map(function(x){return'<li>'+ico(x.k)+'<span>'+esc(x.t)+'</span></li>'}).join("");return}
+  var vote=t.closest("[data-vote]");
+  if(vote){$("#survey").innerHTML='<div>'+(vote.dataset.vote==="yes"?"Thanks. A specialist will reach out about forecasting.":"Thanks for letting us know. We will not ask again.")+'</div>'}
+});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeLayer();menuClose();var hb=$("#hb");if(hb)hb.remove()}});
+$("#q").addEventListener("input",function(e){q=e.target.value.trim();Object.keys(page).forEach(function(k){page[k]=0});var pos=e.target.selectionStart;route();$("#q").focus();try{$("#q").setSelectionRange(pos,pos)}catch(x){}});
+
+function opts(list){return list.map(function(v){return'<option>'+esc(v)+'</option>'}).join("")}
+function fieldHtml(kind,n){
+  var id='id="f_'+n+'" name="'+n+'"';
+  if(kind==="Opportunity"){
+    if(n==="account")return'<select '+id+'>'+opts(ACC.map(function(a){return a.name}))+'</select>';
+    if(n==="contact")return'<select '+id+'>'+opts(CON.map(function(c){return c.name}))+'</select>';
+    if(n==="rep")return'<select '+id+'>'+opts(REPS)+'</select>';
+    if(n==="arr")return'<input '+id+' type="number" min="0" step="1000" placeholder="e.g. 250000">';
+  }
+  return'<input '+id+(n==="name"?' required':'')+'>';
+}
+function newDialog(kind){
+  menuClose();
+  var f={Account:[["name","Account name"],["rep","Rep"],["territory","Territory"]],Contact:[["name","Full name"],["account","Account"],["email","Email"]],Opportunity:[["name","Opportunity name"],["account","Account"],["contact","Contact"],["rep","Rep"],["arr","ARR (USD)"]]}[kind];
+  modal('<h3>New '+kind.toLowerCase()+'</h3><form id="nf" data-kind="'+kind+'">'+f.map(function(x){return'<label for="f_'+x[0]+'">'+x[1]+'</label>'+fieldHtml(kind,x[0])}).join("")+'<div class="acts"><button type="button" class="ghost" data-close>Cancel</button><button class="go" type="submit">Create</button></div></form>');
+  var first=$("#f_name");if(first)first.focus();
+}
+document.addEventListener("submit",function(e){
+  if(e.target.id!=="nf")return;e.preventDefault();
+  var k=e.target.dataset.kind,d={};new FormData(e.target).forEach(function(v,n){d[n]=String(v).trim()});
+  if(!d.name)return;var id=nextId++;
+  if(k==="Account"){ACC.unshift({id:id,name:d.name,rep:d.rep||"Unassigned",territory:d.territory||"—",industry:"—",address:"—"});location.hash="#accounts"}
+  else if(k==="Contact"){CON.unshift({id:id,name:d.name,account:d.account||"—",email:d.email||"—",phone:"—",title:"—"});location.hash="#contacts"}
+  else{OPP.unshift({id:id,name:d.name,account:d.account||"—",contact:d.contact||"—",rep:d.rep||"Unassigned",arr:Number(d.arr)||0});location.hash="#opportunities"}
+  page={};closeLayer();route();
+});
+
+if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: dark)");(mq.addEventListener||mq.addListener).call(mq,"change",function(){killCharts();drawCharts()})}
+new MutationObserver(function(){killCharts();drawCharts()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+if(window.Chart){route()}else{route();window.addEventListener("load",function(){route()})}
+})();
+</script>
