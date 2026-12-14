@@ -203,6 +203,8 @@ function logo(seed){
   return '<svg class="logo" viewBox="0 0 116 116" role="img" aria-label="Account logo"><rect width="116" height="116" rx="6" fill="hsl('+h+',18%,90%)"/><polygon points="58,22 88,40 88,76 58,94 28,76 28,40" fill="hsl('+h+',60%,46%)"/><polygon points="58,22 88,40 58,58 28,40" fill="hsl('+((h+40)%360)+',70%,62%)"/><polygon points="58,58 88,40 88,76 58,94" fill="hsl('+((h+300)%360)+',60%,38%)"/><ellipse cx="58" cy="104" rx="22" ry="4" fill="rgba(0,0,0,.12)"/></svg>';
 }
 function lc(s){return String(s).toLowerCase()}
+/* Pendo Track Events: sends only when the Pendo agent is loaded, and never breaks the app. */
+function track(name,props){try{if(window.pendo&&typeof window.pendo.track==="function")window.pendo.track(name,props||{})}catch(x){}}
 function filt(rows,keys){if(!q)return rows;var t=lc(q);return rows.filter(function(r){return keys.some(function(k){return lc(r[k]).indexOf(t)>-1})})}
 
 /* ---------- table ---------- */
@@ -322,7 +324,10 @@ document.addEventListener("click",function(e){
   if(t.id==="mod"||t.closest("[data-close]")){closeLayer();return}
   if(t.closest("#gs")){modal('<h3>Get started with acmeCRM</h3><ul class="steps"><li><input type="checkbox" id="s1"><label for="s1" style="margin:0;font-weight:500">Open an opportunity and read its timeline</label></li><li><input type="checkbox" id="s2"><label for="s2" style="margin:0;font-weight:500">Log a note in the Activity Tracker</label></li><li><input type="checkbox" id="s3"><label for="s3" style="margin:0;font-weight:500">Add a new contact</label></li></ul><div class="acts"><button class="go" data-close>Done</button></div>');return}
   if(t.closest("#fb")){modal('<h3>Submit feedback</h3><label for="fbt">What would make acmeCRM better?</label><textarea id="fbt" placeholder="Tell us what you think"></textarea><div class="acts"><button class="ghost" data-close>Cancel</button><button class="go" id="fbsend">Send</button></div>');return}
-  if(t.closest("#fbsend")){modal('<h3>Thanks for the feedback</h3><p style="color:var(--muted)">This is a demo, so nothing was sent anywhere.</p><div class="acts"><button class="go" data-close>Close</button></div>');return}
+  if(t.closest("#fbsend")){var fbt=$("#fbt"),fbv=fbt?fbt.value.trim():"";
+    /* Feedback submitted: a person sent product feedback through the Submit feedback form */
+    track("Feedback submitted",{has_text:fbv.length>0,feedback_length:fbv.length});
+    modal('<h3>Thanks for the feedback</h3><p style="color:var(--muted)">This is a demo, so nothing was sent anywhere.</p><div class="acts"><button class="go" data-close>Close</button></div>');return}
   if(t.closest("#helpFab")||t.closest("#helpTop")){var hb=$("#hb");if(hb){hb.remove();return}
     var b=document.createElement("div");b.id="hb";b.className="helpbox";b.innerHTML='<h4>Need a hand?</h4><p>Use the tabs to move between Dashboard, Accounts, Contacts and Opportunities. Click any name to open its record.</p><p>Search filters the list you are on. Add new creates a record.</p>';document.body.appendChild(b);return}
   var tab=t.closest("[data-tab]");
@@ -330,9 +335,14 @@ document.addEventListener("click",function(e){
   if(t.closest("#submitNote")){var nt=$("#note"),v=nt.value.trim();if(!v){nt.focus();return}
     var kind={Email:"mail",Call:"call",Schedule:"cal","Create Task":"check","Log Activity":"wrench"}[nt.dataset.kind||""]||"note";
     tlFor(t.closest("#submitNote").dataset.opp).unshift({k:kind,t:v});nt.value="";
+    /* Activity logged: a note, email, call, task, or scheduled item was added to an opportunity's timeline */
+    track("Activity logged",{activity_type:nt.dataset.kind||"New Note",opportunity_id:String(t.closest("#submitNote").dataset.opp),text_length:v.length});
     $("#tl").innerHTML=tlFor(t.closest("#submitNote").dataset.opp).map(function(x){return'<li>'+ico(x.k)+'<span>'+esc(x.t)+'</span></li>'}).join("");return}
   var vote=t.closest("[data-vote]");
-  if(vote){$("#survey").innerHTML='<div>'+(vote.dataset.vote==="yes"?"Thanks. A specialist will reach out about forecasting.":"Thanks for letting us know. We will not ask again.")+'</div>'}
+  if(vote){var so=$("#submitNote");
+    /* Forecast survey answered: the survey buttons are replaced right after, so this sends once per answer */
+    track("Forecast survey answered",{answer:vote.dataset.vote,opportunity_id:so?String(so.dataset.opp):"unknown"});
+    $("#survey").innerHTML='<div>'+(vote.dataset.vote==="yes"?"Thanks. A specialist will reach out about forecasting.":"Thanks for letting us know. We will not ask again.")+'</div>'}
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeLayer();menuClose();var hb=$("#hb");if(hb)hb.remove()}});
 $("#q").addEventListener("input",function(e){q=e.target.value.trim();Object.keys(page).forEach(function(k){page[k]=0});var pos=e.target.selectionStart;route();$("#q").focus();try{$("#q").setSelectionRange(pos,pos)}catch(x){}});
@@ -358,9 +368,10 @@ document.addEventListener("submit",function(e){
   if(e.target.id!=="nf")return;e.preventDefault();
   var k=e.target.dataset.kind,d={};new FormData(e.target).forEach(function(v,n){d[n]=String(v).trim()});
   if(!d.name)return;var id=nextId++;
-  if(k==="Account"){ACC.unshift({id:id,name:d.name,rep:d.rep||"Unassigned",territory:d.territory||"—",industry:"—",address:"—"});location.hash="#accounts"}
-  else if(k==="Contact"){CON.unshift({id:id,name:d.name,account:d.account||"—",email:d.email||"—",phone:"—",title:"—"});location.hash="#contacts"}
-  else{OPP.unshift({id:id,name:d.name,account:d.account||"—",contact:d.contact||"—",rep:d.rep||"Unassigned",arr:Number(d.arr)||0});location.hash="#opportunities"}
+  /* Account created, Contact created, Opportunity created: the record was added, sent before the move to its list */
+  if(k==="Account"){ACC.unshift({id:id,name:d.name,rep:d.rep||"Unassigned",territory:d.territory||"—",industry:"—",address:"—"});track("Account created",{record_id:String(id),has_rep:!!d.rep,has_territory:!!d.territory});location.hash="#accounts"}
+  else if(k==="Contact"){CON.unshift({id:id,name:d.name,account:d.account||"—",email:d.email||"—",phone:"—",title:"—"});track("Contact created",{record_id:String(id),has_account:!!d.account,has_email:!!d.email});location.hash="#contacts"}
+  else{OPP.unshift({id:id,name:d.name,account:d.account||"—",contact:d.contact||"—",rep:d.rep||"Unassigned",arr:Number(d.arr)||0});track("Opportunity created",{record_id:String(id),arr:Number(d.arr)||0,has_account:!!d.account,has_contact:!!d.contact,has_rep:!!d.rep});location.hash="#opportunities"}
   page={};closeLayer();route();
 });
 
